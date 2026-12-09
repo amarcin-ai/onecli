@@ -8,7 +8,17 @@ export const linear: AppDefinition = {
   description: "Issues, projects, teams, and product development workflows.",
   connectionMethod: {
     type: "oauth",
-    defaultScopes: ["read", "write", "issues:create", "comments:create"],
+    // Local patch (homelab): the app actor also needs app:assignable and
+    // app:mentionable. Linear refuses a re-authorization that would drop
+    // scopes an existing app install already holds.
+    defaultScopes: [
+      "read",
+      "write",
+      "issues:create",
+      "comments:create",
+      "app:assignable",
+      "app:mentionable",
+    ],
     permissions: [
       {
         scope: "read",
@@ -32,6 +42,18 @@ export const linear: AppDefinition = {
         scope: "comments:create",
         name: "Create comments",
         description: "Add comments to issues",
+        access: "write",
+      },
+      {
+        scope: "app:assignable",
+        name: "Assignable",
+        description: "Let issues be assigned or delegated to the app",
+        access: "write",
+      },
+      {
+        scope: "app:mentionable",
+        name: "Mentionable",
+        description: "Let the app be mentioned in issues and documents",
         access: "write",
       },
     ],
