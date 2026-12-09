@@ -175,6 +175,15 @@ static ATLASSIAN_REFRESH: RefreshConfig = RefreshConfig {
     client_auth: ClientCredentialMethod::Body,
 };
 
+/// Refresh config for Linear OAuth API (local patch).
+static LINEAR_REFRESH: RefreshConfig = RefreshConfig {
+    token_url: "https://api.linear.app/oauth/token",
+    client_id_env: "LINEAR_CLIENT_ID",
+    client_secret_env: "LINEAR_CLIENT_SECRET",
+    body_format: TokenBodyFormat::Form,
+    client_auth: ClientCredentialMethod::Body,
+};
+
 /// Refresh config for Todoist OAuth API.
 static TODOIST_REFRESH: RefreshConfig = RefreshConfig {
     token_url: "https://api.todoist.com/oauth/access_token",
@@ -760,6 +769,24 @@ static APP_PROVIDERS: &[AppProvider] = &[
             metadata_key: "quotaProjectId",
             header_name: "x-goog-user-project",
         }],
+        credential_headers: &[],
+        credential_params: &[],
+        host_rewrite: None,
+        finalizer: None,
+        body_transform: None,
+    },
+    AppProvider {
+        provider: "linear",
+        display_name: "Linear",
+        host_rules: &[HostRule {
+            pattern: HostPattern::Exact("api.linear.app"),
+            path_prefix: None,
+            strategy: AuthStrategy::Bearer,
+            intercept: false,
+            credential_host_field: None,
+        }],
+        refresh: Some(&LINEAR_REFRESH),
+        metadata_headers: &[],
         credential_headers: &[],
         credential_params: &[],
         host_rewrite: None,

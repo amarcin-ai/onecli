@@ -25,6 +25,7 @@ import { googleTasks } from "./google-tasks";
 import { mongodbAtlas } from "./mongodb-atlas";
 import { notion } from "./notion";
 import { resend } from "./resend";
+import { linear } from "./linear";
 import { todoist } from "./todoist";
 import { vertexAi } from "./vertex-ai";
 import { youtube } from "./youtube";
@@ -66,6 +67,7 @@ const staticApps: AppDefinition[] = [
   docker,
   youtube,
   vertexAi,
+  linear,
   todoist,
   cloudflare,
   flyio,
