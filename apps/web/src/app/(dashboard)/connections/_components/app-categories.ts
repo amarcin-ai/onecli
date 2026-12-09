@@ -55,7 +55,6 @@ export const APP_CATEGORIES: Record<string, AppCategory> = {
   jira: "project-management",
   confluence: "project-management",
   notion: "project-management",
-  linear: "project-management",
   todoist: "project-management",
   trello: "project-management",
   monday: "project-management",
