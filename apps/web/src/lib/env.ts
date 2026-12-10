@@ -53,6 +53,14 @@ export const SECRET_ENCRYPTION_KEY = process.env.SECRET_ENCRYPTION_KEY ?? "";
  */
 export const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID ?? "";
 
+/**
+ * Local patch (homelab): whether a generic OIDC sign-in button should be
+ * offered, and its label. Read server-side and passed as props.
+ */
+export const OIDC_ISSUER = process.env.OIDC_ISSUER ?? "";
+
+export const OIDC_NAME = process.env.OIDC_NAME || "OIDC";
+
 // The hosted sign-in pool and sign-up check settings are read by the private
 // build only (`private/env.ts`).
 

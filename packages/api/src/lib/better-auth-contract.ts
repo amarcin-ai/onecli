@@ -91,3 +91,11 @@ export const readExternalAuthId = (user: object): string | null => {
   const value = (user as Record<string, unknown>).externalAuthId;
   return typeof value === "string" && value.length > 0 ? value : null;
 };
+
+/**
+ * Local patch (homelab): the provider id of the generic OIDC sign-in
+ * (better-auth's generic OAuth plugin). It names the callback route,
+ * `/auth/oauth2/callback/oidc`, so changing it changes the redirect URI the
+ * identity provider must allow.
+ */
+export const OIDC_PROVIDER_ID = "oidc";

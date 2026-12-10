@@ -5,7 +5,7 @@ import { isEmailConfigured } from "@onecli/api/services/email-service";
 import { logger } from "@onecli/api/lib/logger";
 import { buildCapability } from "@onecli/api/lib/build-capabilities";
 import { authMdUrl } from "@onecli/api/lib/agent-auth-discovery";
-import { GOOGLE_CLIENT_ID } from "@/lib/env";
+import { GOOGLE_CLIENT_ID, OIDC_ISSUER, OIDC_NAME } from "@/lib/env";
 import { LoginContent } from "./_components/login-content";
 
 export const metadata: Metadata = { title: "Log in" };
@@ -50,6 +50,8 @@ export default async function LoginPage() {
     <LoginContent
       localSignIn={local}
       googleConfigured={local && Boolean(GOOGLE_CLIENT_ID)}
+      // Local patch (homelab): label of the generic OIDC button, or null.
+      oidcName={local && OIDC_ISSUER ? OIDC_NAME : null}
       // No mail provider means a reset link can never arrive, so the offer is
       // hidden rather than made and silently broken.
       emailConfigured={local && isEmailConfigured()}

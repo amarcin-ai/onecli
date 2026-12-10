@@ -28,7 +28,12 @@ export interface AuthContextValue {
   // would otherwise lose it across the redirect. Self-hosted
   // only; the hosted sign-in arm ignores it (its callback is fixed by the pool
   // configuration).
-  signIn: (options?: { callbackURL?: string }) => Promise<void>;
+  // `provider` (local patch, homelab) picks the generic OIDC sign-in
+  // instead of Google; self-hosted only.
+  signIn: (options?: {
+    callbackURL?: string;
+    provider?: "google" | "oidc";
+  }) => Promise<void>;
   signOut: () => Promise<void>;
   // Email + password (self-hosted only, undefined on cloud, which signs in
   // through the hosted sign-in). Both reject with a message the form renders as-is.

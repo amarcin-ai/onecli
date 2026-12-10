@@ -20,6 +20,11 @@ export interface OnpremLoginContentProps {
   /** Whether a "Continue with Google" button should be offered. */
   googleConfigured: boolean;
   /**
+   * Local patch (homelab): the label of a generic OIDC sign-in button (e.g.
+   * "Pocket ID"), or null when none is configured.
+   */
+  oidcName?: string | null;
+  /**
    * Whether this deployment can send email. Gates the password-reset offer:
    * without a provider the link would promise a message nobody can receive.
    */
@@ -34,6 +39,7 @@ export interface OnpremLoginContentProps {
 /** The self-hosted sign-in screen: email and password, plus Google if wired. */
 export const OnpremLoginContent = ({
   googleConfigured,
+  oidcName = null,
   emailConfigured,
   authMdUrl,
 }: OnpremLoginContentProps) => {
@@ -84,8 +90,27 @@ export const OnpremLoginContent = ({
 
   return (
     <AuthScreen title="Log in">
+      {oidcName && (
+        <>
+          <Button
+            size="lg"
+            variant="outline"
+            className="w-full text-base"
+            loading={redirecting}
+            disabled={submitting}
+            onClick={() => {
+              setRedirecting(true);
+              signIn({ provider: "oidc" });
+            }}
+          >
+            {redirecting ? "Redirecting…" : `Continue with ${oidcName}`}
+          </Button>
+          {!googleConfigured && <AuthDivider />}
+        </>
+      )}
       {googleConfigured && (
         <>
+          {oidcName && <div className="h-2" />}
           <GoogleButton
             label="Continue with Google"
             pending={redirecting}

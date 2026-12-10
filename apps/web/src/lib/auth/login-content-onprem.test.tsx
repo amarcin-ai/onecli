@@ -122,6 +122,21 @@ describe("self-hosted sign-in screen", () => {
     expect(screen.getByLabelText("Password")).toBeTruthy();
   });
 
+  it("offers the OIDC provider only where it is configured", async () => {
+    renderScreen();
+    expect(screen.queryByRole("button", { name: /Pocket ID/ })).toBeNull();
+
+    cleanup();
+    const user = userEvent.setup();
+    renderScreen({ oidcName: "Pocket ID", googleConfigured: true });
+    expect(screen.getByRole("button", { name: /Google/ })).toBeTruthy();
+    expect(screen.getByLabelText("Password")).toBeTruthy();
+    await user.click(
+      screen.getByRole("button", { name: "Continue with Pocket ID" }),
+    );
+    expect(signIn).toHaveBeenCalledWith({ provider: "oidc" });
+  });
+
   it("explains a refused social sign-in that redirected back here", () => {
     searchParams.set("error", "SIGNUP_BLOCKED_BY_UPGRADE");
     renderScreen({ googleConfigured: true });

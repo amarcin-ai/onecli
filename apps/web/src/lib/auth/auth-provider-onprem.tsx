@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useMemo, type ReactNode } from "react";
-import { readExternalAuthId } from "@onecli/api/lib/better-auth-contract";
+import {
+  OIDC_PROVIDER_ID,
+  readExternalAuthId,
+} from "@onecli/api/lib/better-auth-contract";
 import { AuthContext } from "@/providers/auth-provider";
 import type { AuthUser, AuthContextValue } from "@/lib/auth/types";
 import { getOnpremAuthClient } from "@/lib/auth/auth-client";
@@ -37,7 +40,19 @@ export const OnpremAuthProvider = ({ children }: { children: ReactNode }) => {
   }, [data]);
 
   const signIn = useCallback(
-    async (options?: { callbackURL?: string }) => {
+    async (options?: {
+      callbackURL?: string;
+      provider?: "google" | "oidc";
+    }) => {
+      // Local patch (homelab): the generic OIDC provider signs in through
+      // better-auth's generic OAuth plugin rather than a social provider.
+      if (options?.provider === "oidc") {
+        await client.signIn.oauth2({
+          providerId: OIDC_PROVIDER_ID,
+          callbackURL: options.callbackURL ?? window.location.origin,
+        });
+        return;
+      }
       await client.signIn.social({
         provider: "google",
         // Absolute, and this origin specifically. The provider redirects back

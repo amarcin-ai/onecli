@@ -90,6 +90,7 @@ describe("local sign-in pages, local sign-in off", () => {
       localSignIn: false,
       googleConfigured: false,
       emailConfigured: false,
+      oidcName: null,
       // The build's own sign-in links its own auth.md.
       authMdUrl: null,
     });
@@ -111,6 +112,7 @@ describe("local sign-in pages, local sign-in on", () => {
       localSignIn: true,
       googleConfigured: true,
       emailConfigured: true,
+      oidcName: null,
       authMdUrl: AUTH_MD_URL,
     });
   });

@@ -86,6 +86,11 @@ export const AMBIENT_HAZARD_VARS: readonly string[] = [
   "CREDENTIAL_PEPPER_SECRET",
   "CREDENTIAL_PEPPER_SECRET_OLD",
   "OAUTH_STATE_SECRET",
+  // Generic OIDC sign-in (local patch, homelab)
+  "OIDC_ISSUER",
+  "OIDC_CLIENT_ID",
+  "OIDC_CLIENT_SECRET",
+  "OIDC_NAME",
   // Hosted sign-in provider (private build only)
   "COGNITO_CLIENT_ID",
   "NEXT_PUBLIC_COGNITO_CLIENT_ID",

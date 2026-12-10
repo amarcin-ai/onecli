@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { genericOAuth } from "better-auth/plugins";
 import { buildCapability } from "./build-capabilities";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { randomUUID } from "crypto";
@@ -8,6 +9,7 @@ import {
   BETTER_AUTH_COOKIE_PREFIX,
   BETTER_AUTH_ID_PREFIX,
   NO_PROVIDER_TOKENS,
+  OIDC_PROVIDER_ID,
   PROVIDER_TOKEN_PATHS,
   readExternalAuthId,
 } from "./better-auth-contract";
@@ -15,6 +17,9 @@ import {
   BETTER_AUTH_SECRET,
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,
+  OIDC_CLIENT_ID,
+  OIDC_CLIENT_SECRET,
+  OIDC_ISSUER,
 } from "./env";
 import { logger } from "./logger";
 import { configuredApiUrl, configuredAppUrl } from "./app-origin";
@@ -93,6 +98,12 @@ export interface OnpremAuthOptions {
    */
   cookieDomain?: string;
   google?: { clientId: string; clientSecret: string };
+  /**
+   * Local patch (homelab): a generic OIDC provider (e.g. Pocket ID), signed
+   * in through `/sign-in/oauth2` with provider id [`OIDC_PROVIDER_ID`].
+   * Callback: `<API_URL>/auth/oauth2/callback/oidc`.
+   */
+  oidc?: { issuer: string; clientId: string; clientSecret: string };
 }
 
 /**
@@ -241,6 +252,23 @@ export const createOnpremAuth = (options: OnpremAuthOptions) => {
         }
       : undefined,
 
+    plugins: options.oidc
+      ? [
+          genericOAuth({
+            config: [
+              {
+                providerId: OIDC_PROVIDER_ID,
+                discoveryUrl: `${options.oidc.issuer.replace(/\/+$/, "")}/.well-known/openid-configuration`,
+                clientId: options.oidc.clientId,
+                clientSecret: options.oidc.clientSecret,
+                scopes: ["openid", "email", "profile"],
+                pkce: true,
+              },
+            ],
+          }),
+        ]
+      : [],
+
     session: {
       expiresIn: SESSION_EXPIRES_IN_SECONDS,
       updateAge: SESSION_UPDATE_AGE_SECONDS,
@@ -304,6 +332,7 @@ export const createOnpremAuth = (options: OnpremAuthOptions) => {
         // stranger hitting this path in a loop could keep everyone else from
         // signing in. Password sign-in keeps the strict default.
         "/sign-in/social": { window: 10, max: 60 },
+        "/sign-in/oauth2": { window: 10, max: 60 },
         // Creating an account is not a secret to guess, and behind a proxy
         // that sends no forwarded-for header every caller shares one bucket —
         // so the built-in default (a handful per ten seconds) is tight enough
@@ -417,11 +446,20 @@ export const getOnpremAuth = (): OnpremAuth => {
               clientSecret: GOOGLE_CLIENT_SECRET,
             }
           : undefined,
+      oidc:
+        OIDC_ISSUER && OIDC_CLIENT_ID && OIDC_CLIENT_SECRET
+          ? {
+              issuer: OIDC_ISSUER,
+              clientId: OIDC_CLIENT_ID,
+              clientSecret: OIDC_CLIENT_SECRET,
+            }
+          : undefined,
     });
     logger.info(
       {
         basePath: BETTER_AUTH_BASE_PATH,
         google: Boolean(GOOGLE_CLIENT_ID),
+        oidc: Boolean(OIDC_ISSUER),
         cookieDomain: cookie.kind === "shared" ? cookie.domain : "host-only",
       },
       "self-host identity layer initialized",

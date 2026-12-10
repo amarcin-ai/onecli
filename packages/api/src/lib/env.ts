@@ -112,6 +112,16 @@ export const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID ?? "";
 
 export const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET ?? "";
 
+// Local patch (homelab): a generic OIDC sign-in provider (e.g. Pocket ID).
+// Set all three to enable it; OIDC_NAME labels the button.
+export const OIDC_ISSUER = process.env.OIDC_ISSUER ?? "";
+
+export const OIDC_CLIENT_ID = process.env.OIDC_CLIENT_ID ?? "";
+
+export const OIDC_CLIENT_SECRET = process.env.OIDC_CLIENT_SECRET ?? "";
+
+export const OIDC_NAME = process.env.OIDC_NAME || "OIDC";
+
 // The hosted sign-in pool, staff notice hook and key service are read by the
 // private build only (`private/env.ts`).
 

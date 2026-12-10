@@ -1,6 +1,7 @@
 "use client";
 
 import { createAuthClient } from "better-auth/react";
+import { genericOAuthClient } from "better-auth/client/plugins";
 import { BETTER_AUTH_BASE_PATH } from "@onecli/api/lib/better-auth-contract";
 import { API_ORIGIN } from "@/lib/api-fetch";
 
@@ -19,6 +20,8 @@ export const createOnpremAuthClient = () => {
   const client = createAuthClient({
     baseURL: API_ORIGIN,
     basePath: BETTER_AUTH_BASE_PATH,
+    // Local patch (homelab): the generic OIDC sign-in (`signIn.oauth2`).
+    plugins: [genericOAuthClient()],
   });
   // One listener for the client's whole life. The session store starts
   // itself, and fetches the session, whenever it is read with no listener,

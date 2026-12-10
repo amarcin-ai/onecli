@@ -378,3 +378,37 @@ describe("Google account linking posture", () => {
     expect(linking?.requireLocalEmailVerified).toBeUndefined();
   });
 });
+
+// Local patch (homelab): the generic OIDC sign-in (e.g. Pocket ID).
+describe("generic OIDC sign-in", () => {
+  const paths = (auth: ReturnType<typeof createOnpremAuth>): string[] =>
+    Object.values(auth.api).flatMap((endpoint) =>
+      "path" in endpoint && typeof endpoint.path === "string"
+        ? [endpoint.path]
+        : [],
+    );
+  const base = { secret, baseURL: "http://localhost:10256" };
+
+  it("adds only the generic OAuth sign-in, callback and link routes", () => {
+    const without = paths(createOnpremAuth(base));
+    const withOidc = paths(
+      createOnpremAuth({
+        ...base,
+        oidc: {
+          issuer: "https://id.example.com/",
+          clientId: "client",
+          clientSecret: "secret",
+        },
+      }),
+    );
+    expect(withOidc.filter((p) => !without.includes(p)).sort()).toEqual([
+      "/oauth2/callback/:providerId",
+      "/oauth2/link",
+      "/sign-in/oauth2",
+    ]);
+  });
+
+  it("is off unless configured", () => {
+    expect(paths(createOnpremAuth(base))).not.toContain("/sign-in/oauth2");
+  });
+});
