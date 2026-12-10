@@ -170,6 +170,35 @@ pub(crate) fn app_not_connected<S>(
     ))
 }
 
+/// JSON error response for an unconnected OAuth-protected resource (RFC 9728),
+/// such as a remote MCP server. The connect URL carries the server URL so the
+/// dashboard can start discovery for it.
+pub(crate) fn mcp_server_not_connected<S>(
+    status: StatusCode,
+    server_url: &str,
+    agent_name: Option<&str>,
+    project_id: Option<&str>,
+) -> Response<ForwardBody<S>> {
+    let base = scoped_url(dashboard_url(), "", project_id);
+    let encoded_url = utf8_percent_encode(server_url, NON_ALPHANUMERIC);
+    let connect_url = match agent_name {
+        Some(name) => format!(
+            "{base}/connections?connect=mcp&url={encoded_url}&source=agent&agent_name={}",
+            utf8_percent_encode(name, NON_ALPHANUMERIC)
+        ),
+        None => format!("{base}/connections?connect=mcp&url={encoded_url}"),
+    };
+    with_no_retry(json_error(
+        status,
+        serde_json::json!({
+            "error": "app_not_connected",
+            "message": format!("The MCP server at {server_url} is not connected in OneCLI. Ask the user to open this URL to connect it: {connect_url}"),
+            "provider": "mcp",
+            "connect_url": connect_url,
+        }),
+    ))
+}
+
 /// JSON error response for requests to a known app host where the specific API path
 /// doesn't match any registered provider (e.g., an unregistered Google API on
 /// `www.googleapis.com`). Directs the user to the apps page with the "Request an

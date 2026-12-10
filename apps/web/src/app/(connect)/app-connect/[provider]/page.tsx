@@ -15,6 +15,8 @@ interface Props {
     agent_name?: string;
     projectId?: string;
     orgId?: string;
+    /** Prefill for an app's `connectInput` (e.g. an MCP server URL). */
+    url?: string;
   }>;
 }
 
@@ -28,6 +30,7 @@ export default async function ConnectPage({ params, searchParams }: Props) {
     agent_name,
     projectId,
     orgId,
+    url,
   } = await searchParams;
 
   const app = getApp(provider);
@@ -49,6 +52,15 @@ export default async function ConnectPage({ params, searchParams }: Props) {
   } catch {
     // Auth may not be resolved; treat as false
   }
+
+  // Apps that discover their OAuth client at connect time need no config.
+  const connectsWithoutConfig =
+    app.connectionMethod.type === "oauth" &&
+    !!app.connectionMethod.prepareAuthorize;
+  const connectInput =
+    app.connectionMethod.type === "oauth"
+      ? app.connectionMethod.connectInput
+      : undefined;
 
   // An app may offer an API-key alternate alongside its primary OAuth flow.
   const apiKeyMethod = app.additionalMethods?.find((m) => m.type === "api_key");
@@ -76,8 +88,10 @@ export default async function ConnectPage({ params, searchParams }: Props) {
             ? app.connectionMethod.fileImport
             : undefined,
         apiKeyFields,
+        connectInput,
       }}
-      hasDefaults={hasEnvDefaults || hasAppConfig}
+      connectInputValue={url}
+      hasDefaults={hasEnvDefaults || hasAppConfig || connectsWithoutConfig}
       status={status === "success" || status === "error" ? status : undefined}
       errorMessage={message}
       connectionId={connectionId}

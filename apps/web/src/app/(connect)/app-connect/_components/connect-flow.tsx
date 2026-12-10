@@ -3,7 +3,10 @@
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { z } from "zod";
 import { Button } from "@onecli/ui/components/button";
+import { Input } from "@onecli/ui/components/input";
+import { Label } from "@onecli/ui/components/label";
 import { IS_CLOUD } from "@/lib/env";
 import { API_ORIGIN, getAuthToken, getProjectId } from "@/lib/api-fetch";
 import { ConnectLayout } from "./connect-layout";
@@ -11,6 +14,11 @@ import { ConnectSuccess } from "./connect-success";
 import { CredentialsFlow } from "./credentials-flow";
 
 type FlowState = "ready" | "redirecting" | "success" | "error";
+
+const connectInputSchema = z.url({
+  protocol: /^https$/,
+  error: "Enter an https URL",
+});
 
 interface ConnectFlowProps {
   app: {
@@ -47,7 +55,11 @@ interface ConnectFlowProps {
       helpUrl?: string;
       helpLabel?: string;
     }[];
+    /** A value the OAuth flow needs from the user first (e.g. a server URL). */
+    connectInput?: { name: string; label: string; placeholder: string };
   };
+  /** Prefill for `app.connectInput`. */
+  connectInputValue?: string;
   hasDefaults: boolean;
   status?: "success" | "error";
   errorMessage?: string;
@@ -66,6 +78,7 @@ interface ConnectFlowProps {
 
 export const ConnectFlow = ({
   app,
+  connectInputValue,
   hasDefaults,
   status,
   errorMessage,
@@ -90,12 +103,24 @@ export const ConnectFlow = ({
     string | undefined
   >(undefined);
   const hasApiKeyAlternate = !!app.apiKeyFields?.length;
+  // Re-authenticating reuses the input the connection was created with.
+  const connectInput = connectionId ? undefined : app.connectInput;
+  const [inputValue, setInputValue] = useState(connectInputValue ?? "");
+  const [inputError, setInputError] = useState("");
 
   const doRedirect = useCallback(async () => {
     if (redirectedRef.current) return;
+    const params = new URLSearchParams();
+    if (connectInput) {
+      const parsed = connectInputSchema.safeParse(inputValue.trim());
+      if (!parsed.success) {
+        setInputError(parsed.error.issues[0]?.message ?? "Invalid value");
+        return;
+      }
+      params.set(connectInput.name, parsed.data);
+    }
     redirectedRef.current = true;
     setState("redirecting");
-    const params = new URLSearchParams();
     if (connectionId) params.set("connectionId", connectionId);
     if (agentName) params.set("agent_name", agentName);
 
@@ -108,7 +133,15 @@ export const ConnectFlow = ({
     const qs = params.toString();
     const authorizeUrl = `${API_ORIGIN}/v1/apps/${app.id}/authorize${qs ? `?${qs}` : ""}`;
     window.location.href = authorizeUrl;
-  }, [app.id, connectionId, agentName, explicitProjectId, orgId]);
+  }, [
+    app.id,
+    connectionId,
+    agentName,
+    explicitProjectId,
+    orgId,
+    connectInput,
+    inputValue,
+  ]);
 
   // Countdown timer for auto-redirect
   useEffect(() => {
@@ -117,6 +150,8 @@ export const ConnectFlow = ({
     // When an API-key alternate is offered, let the user choose instead of
     // auto-redirecting to OAuth.
     if (hasApiKeyAlternate) return;
+    // The user confirms an input (an agent may have suggested it).
+    if (connectInput) return;
 
     setCountdown(3);
     const interval = setInterval(() => {
@@ -131,7 +166,14 @@ export const ConnectFlow = ({
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [state, hasDefaults, app.connectionType, hasApiKeyAlternate, doRedirect]);
+  }, [
+    state,
+    hasDefaults,
+    app.connectionType,
+    hasApiKeyAlternate,
+    connectInput,
+    doRedirect,
+  ]);
 
   if (state === "success") {
     return (
@@ -309,7 +351,8 @@ export const ConnectFlow = ({
 
   // Ready / redirecting state
   const isRedirecting = state === "redirecting";
-  const showCountdown = state === "ready" && hasDefaults && countdown > 0;
+  const showCountdown =
+    state === "ready" && hasDefaults && !connectInput && countdown > 0;
   const totalSeconds = 3;
   const progress = showCountdown
     ? Math.round(((totalSeconds - countdown) / totalSeconds) * 100)
@@ -347,7 +390,33 @@ export const ConnectFlow = ({
           </div>
         ) : (
           <div className="w-full space-y-3">
-            <Button className="w-full" onClick={doRedirect}>
+            {connectInput && (
+              <div className="space-y-1.5">
+                <Label htmlFor={connectInput.name}>{connectInput.label}</Label>
+                <Input
+                  id={connectInput.name}
+                  type="url"
+                  placeholder={connectInput.placeholder}
+                  value={inputValue}
+                  onChange={(e) => {
+                    setInputValue(e.target.value);
+                    setInputError("");
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") doRedirect();
+                  }}
+                  aria-invalid={!!inputError}
+                />
+                {inputError && (
+                  <p className="text-xs text-destructive">{inputError}</p>
+                )}
+              </div>
+            )}
+            <Button
+              className="w-full"
+              onClick={doRedirect}
+              disabled={!!connectInput && !inputValue.trim()}
+            >
               Connect to {app.name}
             </Button>
             {showCountdown && (

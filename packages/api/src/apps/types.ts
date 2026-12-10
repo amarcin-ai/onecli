@@ -3,12 +3,25 @@ export interface OAuthBuildAuthUrlParams {
   redirectUri: string;
   scopes: string[];
   state: string;
+  /** Values returned by `prepareAuthorize`, when the app defines it. */
+  flow?: Record<string, string>;
+}
+
+export interface OAuthPrepareAuthorizeParams {
+  /** Connect-time input from the dashboard (`connectInput` plus optional
+   *  `client_id` / `client_secret` for a pre-registered client). */
+  input: Record<string, string>;
+  redirectUri: string;
+  /** URL of OneCLI's Client ID Metadata Document for this app. */
+  clientMetadataUrl: string;
 }
 
 export interface OAuthExchangeCodeParams {
   appCredentials: Record<string, string>;
   callbackParams: Record<string, string>;
   redirectUri: string;
+  /** Values returned by `prepareAuthorize`, when the app defines it. */
+  flow?: Record<string, string>;
 }
 
 export interface OAuthExchangeResult {
@@ -41,6 +54,16 @@ export type ConnectionMethod =
        *  of a query parameter. The bridge page extracts the named param from the
        *  fragment and resubmits it as a query parameter for the server. */
       fragmentCallback?: { paramName: string };
+      /** A value the user enters at connect time (e.g. a server URL), for apps
+       *  whose OAuth server differs per connection. */
+      connectInput?: { name: string; label: string; placeholder: string };
+      /** Per-connection OAuth: discover the server and obtain a client at
+       *  authorize time, so the app needs no configured credentials. The result
+       *  stays server-side (an encrypted cookie) and reaches `buildAuthUrl` and
+       *  `exchangeCode` as `flow`. */
+      prepareAuthorize?: (
+        params: OAuthPrepareAuthorizeParams,
+      ) => Promise<Record<string, string>>;
       buildAuthUrl: (params: OAuthBuildAuthUrlParams) => string;
       exchangeCode: (
         params: OAuthExchangeCodeParams,

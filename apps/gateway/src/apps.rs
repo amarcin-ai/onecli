@@ -50,6 +50,11 @@ pub(crate) enum HostPattern {
     /// Match any hostname ending with the suffix, strictly longer than the suffix
     /// (e.g., `"-aiplatform.googleapis.com"` matches `"us-central1-aiplatform.googleapis.com"`).
     Suffix(&'static str),
+    /// Match any hostname. For apps whose host is chosen per connection (e.g. a
+    /// remote MCP server URL): the connection's stored host decides where it
+    /// injects, so such a rule never identifies a provider from a host alone.
+    /// Must be paired with `credential_host_field`.
+    PerConnection,
 }
 
 /// A host pattern and its injection strategy for an app provider.
@@ -76,12 +81,20 @@ impl HostPattern {
         match self {
             Self::Exact(host) => *host == hostname,
             Self::Suffix(suffix) => hostname.ends_with(suffix) && hostname.len() > suffix.len(),
+            Self::PerConnection => !hostname.is_empty(),
         }
     }
 }
 
 fn host_rule_matches(rule: &HostRule, hostname: &str) -> bool {
     rule.pattern.matches(hostname)
+}
+
+/// Like [`host_rule_matches`], but only for rules that tie a host to a provider
+/// statically. Used to name the app for a host (401 guidance, availability), so
+/// a per-connection rule never claims every unknown host.
+fn host_rule_identifies(rule: &HostRule, hostname: &str) -> bool {
+    !matches!(rule.pattern, HostPattern::PerConnection) && host_rule_matches(rule, hostname)
 }
 
 /// Body format for token refresh requests.
@@ -1134,6 +1147,27 @@ static APP_PROVIDERS: &[AppProvider] = &[
         finalizer: None,
         body_transform: None,
     },
+    AppProvider {
+        provider: "mcp",
+        display_name: "Remote MCP server",
+        // Any MCP server URL: each connection stores its server's `host` and
+        // `path`, which gate injection (see connect.rs). The token endpoint and
+        // client come from the credentials too (`refresh_via_token_endpoint`).
+        host_rules: &[HostRule {
+            pattern: HostPattern::PerConnection,
+            path_prefix: None,
+            strategy: AuthStrategy::Bearer,
+            intercept: false,
+            credential_host_field: Some("host"),
+        }],
+        refresh: None,
+        metadata_headers: &[],
+        credential_headers: &[],
+        credential_params: &[],
+        host_rewrite: None,
+        finalizer: None,
+        body_transform: None,
+    },
 ];
 
 // ── Public API ─────────────────────────────────────────────────────────
@@ -1180,7 +1214,7 @@ pub(crate) fn provider_for_host(hostname: &str) -> Option<(&'static str, &'stati
     all_providers().find_map(|p| {
         p.host_rules
             .iter()
-            .any(|r| host_rule_matches(r, hostname))
+            .any(|r| host_rule_identifies(r, hostname))
             .then_some((p.provider, p.display_name))
     })
 }
@@ -1201,7 +1235,7 @@ pub(crate) fn provider_for_host_and_path(
         p.host_rules
             .iter()
             .any(|r| {
-                host_rule_matches(r, hostname)
+                host_rule_identifies(r, hostname)
                     && r.path_prefix.is_some_and(|pfx| path.starts_with(pfx))
             })
             .then_some((p.provider, p.display_name))
@@ -1226,7 +1260,7 @@ pub(crate) fn host_has_path_scoped_providers(hostname: &str) -> bool {
     all_providers().any(|p| {
         p.host_rules
             .iter()
-            .any(|r| host_rule_matches(r, hostname) && r.path_prefix.is_some())
+            .any(|r| host_rule_identifies(r, hostname) && r.path_prefix.is_some())
     })
 }
 
@@ -1237,12 +1271,25 @@ pub(crate) fn providers_for_host(hostname: &str) -> Vec<&'static str> {
     let mut providers = Vec::new();
     for provider in all_providers() {
         for rule in provider.host_rules {
-            if host_rule_matches(rule, hostname) {
+            if host_rule_identifies(rule, hostname) {
                 providers.push(provider.provider);
                 break;
             }
         }
     }
+    providers
+}
+
+/// The providers whose connections may serve `hostname`: [`providers_for_host`]
+/// plus every per-connection app (e.g. remote MCP servers), whose connections
+/// are then narrowed by their stored host ([`connection_serves_host`]).
+pub(crate) fn connection_providers_for_host(hostname: &str) -> Vec<&'static str> {
+    let mut providers = providers_for_host(hostname);
+    providers.extend(
+        all_providers()
+            .filter(|p| is_per_connection_app(p))
+            .map(|p| p.provider),
+    );
     providers
 }
 
@@ -1419,6 +1466,7 @@ pub(crate) fn injection_surface_samples() -> Vec<(&'static str, String, String)>
             let host = match r.pattern {
                 HostPattern::Exact(h) => h.to_string(),
                 HostPattern::Suffix(s) => format!("probe{s}"),
+                HostPattern::PerConnection => continue,
             };
             let path = r
                 .path_prefix
@@ -1533,6 +1581,55 @@ pub(crate) fn normalize_host(s: &str) -> String {
     h.to_ascii_lowercase()
 }
 
+fn is_per_connection(provider: &str) -> bool {
+    all_providers()
+        .find(|p| p.provider == provider)
+        .is_some_and(is_per_connection_app)
+}
+
+fn is_per_connection_app(app: &AppProvider) -> bool {
+    app.host_rules
+        .iter()
+        .any(|r| matches!(r.pattern, HostPattern::PerConnection))
+}
+
+/// Whether a connection can serve `hostname`, judged from its (unencrypted)
+/// metadata before any decryption. Always true for statically hosted apps; for
+/// per-connection apps the connection's `metadata.host` must equal the host.
+/// The authoritative gate is still `credential_host_field` on the credentials.
+#[must_use]
+pub(crate) fn connection_serves_host(
+    provider: &str,
+    metadata: Option<&serde_json::Value>,
+    hostname: &str,
+) -> bool {
+    if !is_per_connection(provider) {
+        return true;
+    }
+    metadata
+        .and_then(|m| m.get("host"))
+        .and_then(|v| v.as_str())
+        .is_some_and(|h| normalize_host(h) == normalize_host(hostname))
+}
+
+/// Path pattern for a per-connection app, from the connection's stored `path`
+/// (e.g. `/mcp` → `/mcp/*`, matching `/mcp` and anything below it). `None`
+/// for statically hosted apps, whose patterns come from their host rules.
+#[must_use]
+pub(crate) fn per_connection_path_pattern(
+    provider: &str,
+    creds: Option<&serde_json::Value>,
+) -> Option<String> {
+    if !is_per_connection(provider) {
+        return None;
+    }
+    let path = creds
+        .and_then(|c| c.get("path"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("/");
+    Some(format!("{}/*", path.trim_end_matches('/')))
+}
+
 /// Check whether any provider matching this hostname has intercept rules.
 /// Used to decide whether to pre-compute interception data at resolution time.
 pub(crate) fn host_has_intercept_rules(hostname: &str) -> bool {
@@ -1610,6 +1707,37 @@ pub(crate) async fn refresh_access_token(
             }))
         }
     };
+    parse_refresh_response(req).await
+}
+
+/// Refresh with the token endpoint and client stored on the connection itself
+/// (per-connection apps such as remote MCP servers, whose authorization server
+/// is discovered at connect time). Sends the RFC 8707 `resource` when stored.
+pub(crate) async fn refresh_via_token_endpoint(
+    creds: &serde_json::Value,
+    refresh_token: &str,
+) -> anyhow::Result<(String, i64, Option<String>)> {
+    let field = |k: &str| creds.get(k).and_then(|v| v.as_str());
+    let (Some(token_url), Some(client_id)) = (field("token_endpoint"), field("client_id")) else {
+        anyhow::bail!("credentials have no token_endpoint/client_id, cannot refresh");
+    };
+    let mut form = vec![
+        ("grant_type", "refresh_token"),
+        ("refresh_token", refresh_token),
+        ("client_id", client_id),
+    ];
+    if let Some(secret) = field("client_secret") {
+        form.push(("client_secret", secret));
+    }
+    if let Some(resource) = field("resource") {
+        form.push(("resource", resource));
+    }
+    parse_refresh_response(reqwest::Client::new().post(token_url).form(&form)).await
+}
+
+async fn parse_refresh_response(
+    req: reqwest::RequestBuilder,
+) -> anyhow::Result<(String, i64, Option<String>)> {
     let resp = req
         .send()
         .await
@@ -1986,6 +2114,57 @@ mod tests {
                 "{host}: expected github provider"
             );
         }
+    }
+
+    #[test]
+    fn mcp_rule_never_identifies_a_host() {
+        // The per-connection rule matches every host for connection lookup, but
+        // must not name an app for an unknown host (401 guidance, availability).
+        assert!(providers_for_host("mcp.example.com").is_empty());
+        assert_eq!(
+            connection_providers_for_host("mcp.example.com"),
+            vec!["mcp"]
+        );
+        assert!(connection_providers_for_host("api.github.com").contains(&"github"));
+        assert_eq!(provider_for_host("mcp.example.com"), None);
+        assert_eq!(provider_for_host_and_path("mcp.example.com", "/mcp"), None);
+        assert_eq!(
+            provider_for_host("api.github.com"),
+            Some(("github", "GitHub"))
+        );
+    }
+
+    #[test]
+    fn mcp_connection_serves_only_its_host() {
+        let meta = serde_json::json!({ "host": "Outline.Example.com" });
+        assert!(connection_serves_host(
+            "mcp",
+            Some(&meta),
+            "outline.example.com"
+        ));
+        assert!(!connection_serves_host(
+            "mcp",
+            Some(&meta),
+            "other.example.com"
+        ));
+        assert!(!connection_serves_host("mcp", None, "outline.example.com"));
+        // Statically hosted apps are unaffected.
+        assert!(connection_serves_host("github", None, "api.github.com"));
+    }
+
+    #[test]
+    fn mcp_path_pattern_from_credentials() {
+        let creds = serde_json::json!({ "path": "/mcp" });
+        assert_eq!(
+            per_connection_path_pattern("mcp", Some(&creds)).as_deref(),
+            Some("/mcp/*")
+        );
+        let root = serde_json::json!({ "path": "/" });
+        assert_eq!(
+            per_connection_path_pattern("mcp", Some(&root)).as_deref(),
+            Some("/*")
+        );
+        assert_eq!(per_connection_path_pattern("github", Some(&creds)), None);
     }
 
     #[test]
@@ -2997,7 +3176,7 @@ mod tests {
             for rule in provider.host_rules {
                 let host = match rule.pattern {
                     HostPattern::Exact(h) => h,
-                    HostPattern::Suffix(_) => continue, // suffix rules don't share hosts
+                    HostPattern::Suffix(_) | HostPattern::PerConnection => continue, // suffix rules don't share hosts
                 };
                 let entry = hosts.entry(host).or_default();
                 if rule.path_prefix.is_some() {

@@ -11,11 +11,17 @@ import {
   toAppPermissionDefinitionSummary,
 } from "../apps/app-permissions";
 import { resolveAppCredentials } from "../apps/resolve-credentials";
+import { clientMetadata } from "../apps/mcp";
 import {
   resolveConnectCredentials,
   type ConnectRequestBody,
 } from "../apps/connect-credentials";
-import { getOAuthOrg, getOrgAppConfig, getAppAvailability } from "../providers";
+import {
+  getOAuthOrg,
+  getOrgAppConfig,
+  getAppAvailability,
+  getCrypto,
+} from "../providers";
 import {
   signOAuthState,
   verifyOAuthState,
@@ -53,6 +59,7 @@ import {
 import { parseConfigBody } from "../validations/app-config";
 import {
   withAudit,
+  recordAuditEvent,
   AUDIT_ACTIONS,
   AUDIT_SERVICES,
   AUDIT_SOURCE,
@@ -69,6 +76,10 @@ import { logger } from "../lib/logger";
 const docsBaseURL = "https://onecli.sh/docs/guides/credential-stubs";
 
 const toggleSchema = z.object({ enabled: z.boolean() });
+
+/** Cookie holding a per-connection OAuth flow (`prepareAuthorize`): PKCE
+ *  verifier and client, encrypted, on the callback path only. */
+const OAUTH_FLOW_COOKIE = "oauth_flow";
 
 export const appRoutes = () => {
   const app = new Hono<ApiEnv>();
@@ -418,15 +429,16 @@ export const appRoutes = () => {
         provider,
         nonce: generateNonce(),
         origin: getAppOrigin(c.req.raw),
+        userId: auth.userId,
+        userEmail: auth.userEmail,
         ...(connectionId ? { connectionId } : {}),
         ...(agentName ? { agentName } : {}),
       });
 
-      const resolved = await resolveAppCredentials(
-        projectId,
-        appDef,
-        auth.organizationId,
-      );
+      const { prepareAuthorize } = appDef.connectionMethod;
+      const resolved = prepareAuthorize
+        ? { values: {} }
+        : await resolveAppCredentials(projectId, appDef, auth.organizationId);
       if (!resolved) {
         return c.json(
           {
@@ -440,25 +452,88 @@ export const appRoutes = () => {
 
       const redirectUri = `${getRequestOrigin(c.req.raw)}/v1/apps/${provider}/callback`;
       const scopes = appDef.connectionMethod.defaultScopes ?? [];
+      const cookieOptions = {
+        httpOnly: true,
+        secure: NODE_ENV === "production",
+        sameSite: "Lax",
+        path: `/v1/apps/${provider}/callback`,
+        maxAge: 600,
+      } as const;
+
+      let flow: Record<string, string> | undefined;
+      if (prepareAuthorize) {
+        const inputName = appDef.connectionMethod.connectInput?.name;
+        const input: Record<string, string> = {};
+        for (const key of [inputName, "client_id", "client_secret"]) {
+          const value = key ? c.req.query(key) : undefined;
+          if (key && value) input[key] = value;
+        }
+        // Re-authenticating: the connection remembers what it was created with.
+        if (inputName && !input[inputName] && connectionId) {
+          const existing = await listConnectionsByProvider(
+            { projectId },
+            provider,
+          );
+          const metadata = existing.find((conn) => conn.id === connectionId)
+            ?.metadata as Record<string, unknown> | null | undefined;
+          const remembered = metadata?.[inputName];
+          if (typeof remembered === "string") input[inputName] = remembered;
+        }
+        try {
+          flow = await prepareAuthorize({
+            input,
+            redirectUri,
+            clientMetadataUrl: `${getRequestOrigin(c.req.raw)}/v1/apps/${provider}/client-metadata.json`,
+          });
+        } catch (err) {
+          const message =
+            err instanceof Error ? err.message : "Could not reach the server";
+          return c.redirect(
+            `${getAppOrigin(c.req.raw)}/app-connect/${provider}?status=error&message=${encodeURIComponent(message)}`,
+          );
+        }
+        setCookie(
+          c,
+          OAUTH_FLOW_COOKIE,
+          await getCrypto().encrypt(JSON.stringify(flow)),
+          cookieOptions,
+        );
+      }
 
       const authUrl = appDef.connectionMethod.buildAuthUrl({
         appCredentials: creds,
         redirectUri,
         scopes,
         state,
+        flow,
       });
 
-      setCookie(c, "oauth_state", state, {
-        httpOnly: true,
-        secure: NODE_ENV === "production",
-        sameSite: "Lax",
-        path: `/v1/apps/${provider}/callback`,
-        maxAge: 600,
-      });
+      setCookie(c, "oauth_state", state, cookieOptions);
 
       return c.redirect(authUrl);
     },
   );
+
+  // ── GET /apps/:provider/client-metadata.json ── OAuth client metadata ──
+  // A Client ID Metadata Document: per-connection OAuth apps use this URL as
+  // their client_id with servers that support it, so no registration is needed.
+  app.get("/:provider/client-metadata.json", (c) => {
+    const provider = c.req.param("provider")!;
+    const appDef = getApp(provider);
+    if (
+      appDef?.connectionMethod.type !== "oauth" ||
+      !appDef.connectionMethod.prepareAuthorize
+    ) {
+      return c.json({ error: "Not found" }, 404);
+    }
+    const origin = getRequestOrigin(c.req.raw);
+    return c.json(
+      clientMetadata(
+        `${origin}/v1/apps/${provider}/client-metadata.json`,
+        `${origin}/v1/apps/${provider}/callback`,
+      ),
+    );
+  });
 
   // ── GET /apps/:provider/callback ── OAuth callback ─────────────────────
   app.get("/:provider/callback", async (c) => {
@@ -571,14 +646,23 @@ export const appRoutes = () => {
         }
       }
 
-      const resolved = await resolveAppCredentials(
-        state.projectId,
-        appDef,
-        stateOrgId,
-      );
+      const { prepareAuthorize } = appDef.connectionMethod;
+      const resolved = prepareAuthorize
+        ? { values: {}, appConfigId: undefined }
+        : await resolveAppCredentials(state.projectId, appDef, stateOrgId);
       if (!resolved) {
         return errorRedirect(`${appDef.name} is not configured`);
       }
+
+      const flowCookie = prepareAuthorize
+        ? getCookie(c, OAUTH_FLOW_COOKIE)
+        : undefined;
+      const flow = flowCookie
+        ? (JSON.parse(await getCrypto().decrypt(flowCookie)) as Record<
+            string,
+            string
+          >)
+        : undefined;
 
       const redirectUri = `${apiOrigin}/v1/apps/${provider}/callback`;
 
@@ -590,6 +674,7 @@ export const appRoutes = () => {
         appCredentials: resolved.values,
         callbackParams,
         redirectUri,
+        flow,
       });
 
       const { credentials, scopes, metadata } = result;
@@ -643,6 +728,24 @@ export const appRoutes = () => {
         createdId = fresh.id;
       }
 
+      // The callback is unauthenticated: the user is the one who started the
+      // flow at `/authorize`, recorded in the signed state.
+      if (typeof state.userId === "string") {
+        await recordAuditEvent({
+          projectId: state.projectId,
+          userId: state.userId,
+          userEmail: typeof state.userEmail === "string" ? state.userEmail : "",
+          action: reconnectId ? AUDIT_ACTIONS.UPDATE : AUDIT_ACTIONS.CREATE,
+          service: AUDIT_SERVICES.APP_CONNECTION,
+          source: AUDIT_SOURCE.API,
+          metadata: {
+            provider,
+            connectionId: createdId ?? reconnectId,
+            label: extractLabel(metadata),
+          },
+        });
+      }
+
       if (appDef.blocklist?.length) {
         await initBlocklistDefaults(
           { projectId: state.projectId },
@@ -668,6 +771,11 @@ export const appRoutes = () => {
       deleteCookie(c, "oauth_state", {
         path: `/v1/apps/${provider}/callback`,
       });
+      if (flowCookie) {
+        deleteCookie(c, OAUTH_FLOW_COOKIE, {
+          path: `/v1/apps/${provider}/callback`,
+        });
+      }
 
       return c.redirect(
         `${appOrigin}/app-connect/${provider}?${successParams}`,

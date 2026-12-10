@@ -851,6 +851,23 @@ pub(crate) async fn forward_request(
             ));
         }
 
+        // 2c. Unknown host that advertises OAuth protected-resource metadata
+        //     (RFC 9728, as remote MCP servers do) — offer to connect it as an
+        //     MCP server; the connect flow discovers its authorization server.
+        if status == StatusCode::UNAUTHORIZED && advertises_resource_metadata(&resp_headers) {
+            let server_url = format!(
+                "https://{hostname}{}",
+                path.split('?').next().unwrap_or("/")
+            );
+            info!(method = %method, url = %url, status = %status.as_u16(), "protected resource not connected");
+            return Ok(response::mcp_server_not_connected(
+                status,
+                &server_url,
+                proxy_ctx.agent_name.as_deref(),
+                proxy_ctx.project_id.as_deref(),
+            ));
+        }
+
         // 3. Unknown host — no credentials at all, guide user to create a secret.
         info!(method = %method, url = %url, status = %status.as_u16(), "credential not found");
         return Ok(response::credential_not_found(
@@ -1137,6 +1154,16 @@ fn emit_approval_telemetry(
         budget_charge: None,
         matched_rule,
     });
+}
+
+/// Whether a 401 carries an RFC 9728 `resource_metadata` hint in its
+/// `WWW-Authenticate` challenge — the signal remote MCP servers send.
+fn advertises_resource_metadata(headers: &reqwest::header::HeaderMap) -> bool {
+    headers
+        .get_all(reqwest::header::WWW_AUTHENTICATE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .any(|v| v.to_ascii_lowercase().contains("resource_metadata="))
 }
 
 /// Check if a response body contains auth-related error keywords,

@@ -98,6 +98,7 @@ export const AppsTab = ({
   const [connectAgentName, setConnectAgentName] = useState<
     string | undefined
   >();
+  const [connectUrl, setConnectUrl] = useState<string | undefined>();
   const [premiumApp, setProApp] = useState<AppDefinition | null>(null);
   const [requestOpen, setRequestOpen] = useState(false);
   const [requestHostname, setRequestHostname] = useState("");
@@ -190,7 +191,7 @@ export const AppsTab = ({
 
   const openConnectPopup = (
     provider: string,
-    options?: { agentName?: string; height?: number },
+    options?: { agentName?: string; height?: number; url?: string },
   ) => {
     const w = 520;
     const h = options?.height ?? 700;
@@ -198,6 +199,7 @@ export const AppsTab = ({
     const top = Math.round(window.screenY + (window.outerHeight - h) / 2);
     const searchParams = new URLSearchParams();
     if (options?.agentName) searchParams.set("agent_name", options.agentName);
+    if (options?.url) searchParams.set("url", options.url);
     const projectMatch = pathname.match(PROJECT_PATH_RE)?.[1];
     if (projectMatch) searchParams.set("projectId", projectMatch);
     if (pageScope === "organization") {
@@ -229,10 +231,14 @@ export const AppsTab = ({
     connectedProviders,
     configuredProviders,
     envDefaultProviders,
-    onConnect: useCallback((app: AppDefinition, agentName?: string) => {
-      setConnectApp(app);
-      setConnectAgentName(agentName);
-    }, []),
+    onConnect: useCallback(
+      (app: AppDefinition, agentName?: string, url?: string) => {
+        setConnectApp(app);
+        setConnectAgentName(agentName);
+        setConnectUrl(url);
+      },
+      [],
+    ),
     onConfigure: setConfigApp,
     onRequestApp: useCallback((hostname: string, appName?: string) => {
       setRequestHostname(hostname);
@@ -431,14 +437,17 @@ export const AppsTab = ({
             if (!open) {
               setConnectApp(null);
               setConnectAgentName(undefined);
+              setConnectUrl(undefined);
             }
           }}
           onConnect={() => {
             const provider = connectApp.id;
             const agent = connectAgentName;
+            const url = connectUrl;
             setConnectApp(null);
             setConnectAgentName(undefined);
-            openConnectPopup(provider, { agentName: agent });
+            setConnectUrl(undefined);
+            openConnectPopup(provider, { agentName: agent, url });
           }}
         />
       )}

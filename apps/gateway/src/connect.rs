@@ -586,7 +586,7 @@ impl PolicyEngine {
         hostname: &str,
         selection: &db::InjectSelection,
     ) -> Result<Vec<db::AppConnectionRow>, ConnectError> {
-        let providers = apps::providers_for_host(hostname);
+        let providers = apps::connection_providers_for_host(hostname);
         if providers.is_empty() {
             debug!(host = %hostname, "app_connections: no provider for host");
             return Ok(vec![]);
@@ -628,7 +628,10 @@ impl PolicyEngine {
 
         let matching: Vec<db::AppConnectionRow> = connections
             .into_iter()
-            .filter(|c| providers.contains(&c.provider.as_str()))
+            .filter(|c| {
+                providers.contains(&c.provider.as_str())
+                    && apps::connection_serves_host(&c.provider, c.metadata.as_ref(), hostname)
+            })
             .collect();
 
         debug!(host = %hostname, count = matching.len(), "app_connections: deferred connections");
@@ -1053,11 +1056,14 @@ impl PolicyEngine {
             (String::new(), None)
         };
 
+        // Per-connection apps (remote MCP servers) scope injection to the
+        // connection's stored path rather than a static rule prefix.
+        let stored_path = apps::per_connection_path_pattern(&conn.provider, creds.as_ref());
         let mut rules: Vec<InjectionRule> =
             apps::build_app_injection_rules(&conn.provider, hostname, &token)
                 .into_iter()
                 .map(|(path_pattern, injections)| InjectionRule {
-                    path_pattern,
+                    path_pattern: stored_path.clone().unwrap_or(path_pattern),
                     injections,
                 })
                 .collect();
@@ -1185,7 +1191,7 @@ impl PolicyEngine {
         }
 
         // Check 2: project or org has app connections for this host
-        let providers = apps::providers_for_host(hostname);
+        let providers = apps::connection_providers_for_host(hostname);
         if providers.is_empty() {
             return false;
         }
@@ -1196,9 +1202,10 @@ impl PolicyEngine {
         )
         .await
         {
-            Ok(conns) => conns
-                .iter()
-                .any(|c| providers.contains(&c.provider.as_str())),
+            Ok(conns) => conns.iter().any(|c| {
+                providers.contains(&c.provider.as_str())
+                    && apps::connection_serves_host(&c.provider, c.metadata.as_ref(), hostname)
+            }),
             Err(e) => {
                 tracing::warn!(error = %e, "has_available_credentials: app connections query failed");
                 false
@@ -1209,9 +1216,10 @@ impl PolicyEngine {
         }
 
         match db::find_app_connections_by_org(&self.pool, &agent.organization_id).await {
-            Ok(conns) => conns
-                .iter()
-                .any(|c| providers.contains(&c.provider.as_str())),
+            Ok(conns) => conns.iter().any(|c| {
+                providers.contains(&c.provider.as_str())
+                    && apps::connection_serves_host(&c.provider, c.metadata.as_ref(), hostname)
+            }),
             Err(e) => {
                 tracing::warn!(error = %e, "has_available_credentials: org app connections query failed");
                 false
@@ -1312,8 +1320,10 @@ impl PolicyEngine {
                 } else if let Some(refresh_token) =
                     creds.get("refresh_token").and_then(|v| v.as_str())
                 {
-                    // Authorized user / default: refresh via OAuth refresh_token
-                    if let Some(config) = apps::refresh_config(provider) {
+                    // Authorized user / default: refresh via OAuth refresh_token,
+                    // against the provider's static token endpoint or, for
+                    // per-connection apps, the one stored with the connection.
+                    let refreshed = if let Some(config) = apps::refresh_config(provider) {
                         let byoc = self
                             .resolve_byoc_credentials(project_id, provider, connection_id)
                             .await;
@@ -1321,15 +1331,17 @@ impl PolicyEngine {
                             Some((id, secret)) => (Some(id.as_str()), Some(secret.as_str())),
                             None => (None, None),
                         };
-
-                        match apps::refresh_access_token(
-                            config,
-                            refresh_token,
-                            byoc_id,
-                            byoc_secret,
+                        Some(
+                            apps::refresh_access_token(config, refresh_token, byoc_id, byoc_secret)
+                                .await,
                         )
-                        .await
-                        {
+                    } else if creds.get("token_endpoint").is_some() {
+                        Some(apps::refresh_via_token_endpoint(&creds, refresh_token).await)
+                    } else {
+                        None
+                    };
+                    if let Some(refreshed) = refreshed {
+                        match refreshed {
                             Ok((new_token, new_expires_at, new_refresh_token)) => {
                                 debug!(provider = %provider, "refreshed expired token");
                                 token = Some(new_token.clone());
@@ -2130,6 +2142,23 @@ mod tests {
             Some(&creds),
             "nanos-clone.jfrog.io"
         ));
+    }
+
+    #[test]
+    fn credential_host_mismatch_mcp_server() {
+        // A remote MCP connection injects only on the server host it stored.
+        let creds = serde_json::json!({ "host": "outline.example.com", "path": "/mcp" });
+        assert!(!credential_host_mismatch(
+            "mcp",
+            Some(&creds),
+            "outline.example.com"
+        ));
+        assert!(credential_host_mismatch(
+            "mcp",
+            Some(&creds),
+            "evil.example.com"
+        ));
+        assert!(credential_host_mismatch("mcp", None, "outline.example.com"));
     }
 
     // ── narrow_connections_by_path ────────────────────────────────────────

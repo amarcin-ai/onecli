@@ -39,6 +39,7 @@ import { trello } from "./trello";
 import { monday } from "./monday";
 import { vercel } from "./vercel";
 import { jfrogArtifactory } from "./jfrog-artifactory";
+import { mcp } from "./mcp";
 
 const staticApps: AppDefinition[] = [
   gmail,
@@ -80,6 +81,7 @@ const staticApps: AppDefinition[] = [
   trello,
   vercel,
   jfrogArtifactory,
+  mcp,
 ];
 
 export const getApps = (): AppDefinition[] => {

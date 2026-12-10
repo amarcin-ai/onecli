@@ -11,7 +11,8 @@ interface UseConnectParamOptions {
   connectedProviders: Set<string>;
   configuredProviders: Set<string>;
   envDefaultProviders: Set<string>;
-  onConnect: (app: AppDefinition, agentName?: string) => void;
+  /** `url` prefills an app's connect input (e.g. an MCP server URL). */
+  onConnect: (app: AppDefinition, agentName?: string, url?: string) => void;
   onConfigure: (app: AppDefinition) => void;
   onRequestApp: (hostname: string, appName?: string) => void;
 }
@@ -78,6 +79,7 @@ export const useConnectParam = ({
       searchParams.get("source") === "agent"
         ? (safeDecode(searchParams.get("agent_name")) ?? "your agent")
         : undefined;
+    const url = searchParams.get("url") ?? undefined;
 
     clearActionParams();
 
@@ -91,7 +93,7 @@ export const useConnectParam = ({
     ) {
       onConfigure(app);
     } else {
-      onConnect(app, agentName);
+      onConnect(app, agentName, url);
     }
   }, [
     loading,
