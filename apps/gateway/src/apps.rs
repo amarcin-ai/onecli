@@ -288,6 +288,14 @@ static APP_PROVIDERS: &[AppProvider] = &[
                 intercept: false,
                 credential_host_field: None,
             },
+            // GitHub's remote MCP server takes the same user token.
+            HostRule {
+                pattern: HostPattern::Exact("api.githubcopilot.com"),
+                path_prefix: Some("/mcp"),
+                strategy: AuthStrategy::Bearer,
+                intercept: false,
+                credential_host_field: None,
+            },
         ],
         refresh: None,
         metadata_headers: &[],
@@ -2979,6 +2987,16 @@ mod tests {
 
         let result = provider_for_host_and_path("api.github.com", "/user");
         assert_eq!(result, Some(("github", "GitHub")));
+    }
+
+    #[test]
+    fn github_token_serves_its_remote_mcp_server_only() {
+        let result = provider_for_host_and_path("api.githubcopilot.com", "/mcp/");
+        assert_eq!(result, Some(("github", "GitHub")));
+        assert_eq!(
+            provider_for_host_and_path("api.githubcopilot.com", "/chat/completions"),
+            None
+        );
     }
 
     #[test]
