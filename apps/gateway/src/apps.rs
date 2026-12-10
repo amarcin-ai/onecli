@@ -799,13 +799,23 @@ static APP_PROVIDERS: &[AppProvider] = &[
     AppProvider {
         provider: "linear",
         display_name: "Linear",
-        host_rules: &[HostRule {
-            pattern: HostPattern::Exact("api.linear.app"),
-            path_prefix: None,
-            strategy: AuthStrategy::Bearer,
-            intercept: false,
-            credential_host_field: None,
-        }],
+        host_rules: &[
+            HostRule {
+                pattern: HostPattern::Exact("api.linear.app"),
+                path_prefix: None,
+                strategy: AuthStrategy::Bearer,
+                intercept: false,
+                credential_host_field: None,
+            },
+            // Linear's remote MCP server takes the same OAuth token (app actor).
+            HostRule {
+                pattern: HostPattern::Exact("mcp.linear.app"),
+                path_prefix: Some("/mcp"),
+                strategy: AuthStrategy::Bearer,
+                intercept: false,
+                credential_host_field: None,
+            },
+        ],
         refresh: Some(&LINEAR_REFRESH),
         metadata_headers: &[],
         credential_headers: &[],
@@ -2977,6 +2987,19 @@ mod tests {
 
         let result = provider_for_host_and_path("www.googleapis.com", "/batch/youtube/v3");
         assert_eq!(result, Some(("youtube", "YouTube")));
+    }
+
+    #[test]
+    fn linear_token_serves_its_api_and_remote_mcp_server_only() {
+        assert_eq!(
+            provider_for_host_and_path("api.linear.app", "/graphql"),
+            Some(("linear", "Linear"))
+        );
+        assert_eq!(
+            provider_for_host_and_path("mcp.linear.app", "/mcp"),
+            Some(("linear", "Linear"))
+        );
+        assert_eq!(provider_for_host_and_path("mcp.linear.app", "/sse"), None);
     }
 
     #[test]
