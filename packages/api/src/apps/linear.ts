@@ -1,5 +1,7 @@
 import type { AppDefinition } from "./types";
 
+const LINEAR_APP_ACTOR_SCOPES = ["app:assignable", "app:mentionable"];
+
 export const linear: AppDefinition = {
   id: "linear",
   setupGuideUrl: "https://onecli.sh/docs/integrations/linear",
@@ -65,11 +67,22 @@ export const linear: AppDefinition = {
       url.searchParams.set("client_id", appCredentials.clientId!);
       url.searchParams.set("redirect_uri", redirectUri);
       url.searchParams.set("response_type", "code");
-      // Linear uses comma-separated scopes (non-standard)
-      url.searchParams.set("scope", scopes.join(","));
-      url.searchParams.set("state", state);
       // https://linear.app/developers/oauth-actor-authorization
-      if (accessLevel === "app") url.searchParams.set("actor", "app");
+      // An app actor can also be assigned and mentioned. Linear refuses a
+      // re-authorization with fewer scopes than the existing install holds,
+      // and only offers "Manage" for an existing install unless asked to
+      // update its scopes.
+      const requested =
+        accessLevel === "app"
+          ? [...new Set([...scopes, ...LINEAR_APP_ACTOR_SCOPES])]
+          : scopes;
+      // Linear uses comma-separated scopes (non-standard)
+      url.searchParams.set("scope", requested.join(","));
+      url.searchParams.set("state", state);
+      if (accessLevel === "app") {
+        url.searchParams.set("actor", "app");
+        url.searchParams.set("update_scopes_on_existing_token", "true");
+      }
       return url.toString();
     },
     exchangeCode: async ({

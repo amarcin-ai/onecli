@@ -34,4 +34,23 @@ describe("Linear access levels", () => {
     );
     expect(url.searchParams.get("actor")).toBe("app");
   });
+
+  it("app access adds the app actor scopes and updates an existing install", async () => {
+    const url = new URL(
+      await method.buildAuthUrl({ ...params, accessLevel: "app" }),
+    );
+    expect(url.searchParams.get("scope")).toBe(
+      "read,write,app:assignable,app:mentionable",
+    );
+    expect(url.searchParams.get("update_scopes_on_existing_token")).toBe(
+      "true",
+    );
+  });
+
+  it("user access requests neither app scopes nor a scope update", async () => {
+    const url = new URL(
+      await method.buildAuthUrl({ ...params, accessLevel: "user" }),
+    );
+    expect(url.searchParams.has("update_scopes_on_existing_token")).toBe(false);
+  });
 });
