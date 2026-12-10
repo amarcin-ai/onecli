@@ -140,6 +140,23 @@ describe("prepareAuthorize", () => {
     expect(flow.client_id).toBe("mine");
   });
 
+  it("resolves endpoints given relative to the issuer", async () => {
+    mockServer({
+      client_id_metadata_document_supported: true,
+      authorization_endpoint: "/auth/authorize",
+      token_endpoint: "/auth/token",
+    });
+    const flow = await prepareAuthorize({
+      input: { url: "https://wiki.test/mcp" },
+      redirectUri: REDIRECT,
+      clientMetadataUrl: CIMD,
+    });
+    expect(flow).toMatchObject({
+      authorization_endpoint: "https://wiki.test/auth/authorize",
+      token_endpoint: "https://wiki.test/auth/token",
+    });
+  });
+
   it("fails when no client can be obtained", async () => {
     mockServer({});
     await expect(

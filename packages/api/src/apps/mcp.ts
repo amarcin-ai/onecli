@@ -121,7 +121,15 @@ const discoverAuthServer = async (issuer: URL): Promise<AuthServerMetadata> => {
   for (const candidate of candidates) {
     const metadata = await getJson<AuthServerMetadata>(candidate);
     if (metadata?.authorization_endpoint && metadata.token_endpoint) {
-      return metadata;
+      // Some servers (Home Assistant) publish endpoints relative to the issuer.
+      const resolve = (endpoint?: string) =>
+        endpoint ? new URL(endpoint, issuer).toString() : undefined;
+      return {
+        ...metadata,
+        authorization_endpoint: resolve(metadata.authorization_endpoint),
+        token_endpoint: resolve(metadata.token_endpoint),
+        registration_endpoint: resolve(metadata.registration_endpoint),
+      };
     }
   }
   throw new Error(`No OAuth authorization server metadata at ${issuer.origin}`);
