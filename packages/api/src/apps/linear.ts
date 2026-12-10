@@ -68,6 +68,10 @@ export const linear: AppDefinition = {
       // Local patch (homelab): act as the OAuth app, not the authorizing user.
       // https://linear.app/developers/oauth-actor-authorization
       url.searchParams.set("actor", "app");
+      // Local patch (homelab): re-authorizing an app already installed in the
+      // workspace needs this flag, or Linear only shows "Manage".
+      // https://linear.app/developers/oauth-actor-authorization
+      url.searchParams.set("update_scopes_on_existing_token", "true");
       return url.toString();
     },
     exchangeCode: async ({ appCredentials, callbackParams, redirectUri }) => {
