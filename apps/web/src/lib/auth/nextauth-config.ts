@@ -37,6 +37,8 @@ if (OIDC_ISSUER) {
     issuer: OIDC_ISSUER,
     clientId: OIDC_CLIENT_ID,
     clientSecret: OIDC_CLIENT_SECRET,
+    // Pocket ID rejects authorize requests without state; Auth.js sends only PKCE by default.
+    checks: ["pkce", "state"],
   });
 }
 
