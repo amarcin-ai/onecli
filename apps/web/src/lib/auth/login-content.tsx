@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { getProviders } from "next-auth/react";
 import Image from "next/image";
 import { Button } from "@onecli/ui/components/button";
 import { useAuth } from "@/providers/auth-provider";
@@ -12,6 +13,11 @@ export const LoginContent = () => {
   const router = useRouter();
   const { isAuthenticated, isLoading, user, signIn, signOut } = useAuth();
   const [signingIn, setSigningIn] = useState(false);
+  // Local patch (homelab): label the button with the generic OIDC provider.
+  const [oidcName, setOidcName] = useState<string | null>(null);
+  useEffect(() => {
+    getProviders().then((p) => setOidcName(p?.oidc?.name ?? null));
+  }, []);
 
   useEffect(() => {
     if (!isAuthenticated || !user) return;
@@ -91,8 +97,10 @@ export const LoginContent = () => {
                 signIn();
               }}
             >
-              <GoogleIcon />
-              {signingIn ? "Redirecting..." : "Continue with Google"}
+              {!oidcName && <GoogleIcon />}
+              {signingIn
+                ? "Redirecting..."
+                : `Continue with ${oidcName ?? "Google"}`}
             </Button>
             <p className="text-muted-foreground mt-4 text-center text-xs">
               By continuing, you acknowledge OneCLI&apos;s{" "}

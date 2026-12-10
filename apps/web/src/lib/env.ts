@@ -78,6 +78,12 @@ export const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID ?? "";
 
 export const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET ?? "";
 
+// Local patch (homelab): generic OIDC login (e.g. Pocket ID) alongside Google.
+export const OIDC_ISSUER = process.env.OIDC_ISSUER ?? "";
+export const OIDC_CLIENT_ID = process.env.OIDC_CLIENT_ID ?? "";
+export const OIDC_CLIENT_SECRET = process.env.OIDC_CLIENT_SECRET ?? "";
+export const OIDC_NAME = process.env.OIDC_NAME ?? "OIDC";
+
 // ── Cloud: Cognito ──────────────────────────────────────────────────────
 
 export const COGNITO_CLIENT_ID =

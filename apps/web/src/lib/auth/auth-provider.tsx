@@ -5,6 +5,7 @@ import {
   SessionProvider,
   useSession,
   signIn as nextAuthSignIn,
+  getProviders,
   signOut as nextAuthSignOut,
 } from "next-auth/react";
 import { AuthContext } from "@/providers/auth-provider";
@@ -45,7 +46,9 @@ const OAuthInner = ({ children }: { children: ReactNode }) => {
   }, [session]);
 
   const signIn = useCallback(async () => {
-    await nextAuthSignIn("google");
+    // Local patch (homelab): prefer the generic OIDC provider when configured.
+    const providers = await getProviders();
+    await nextAuthSignIn(providers?.oidc ? "oidc" : "google");
   }, []);
 
   const signOut = useCallback(async () => {

@@ -1,9 +1,14 @@
 import NextAuth, { type DefaultSession } from "next-auth";
+import type { Provider } from "next-auth/providers";
 import Google from "next-auth/providers/google";
 import {
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,
   NEXTAUTH_SECRET,
+  OIDC_CLIENT_ID,
+  OIDC_CLIENT_SECRET,
+  OIDC_ISSUER,
+  OIDC_NAME,
 } from "@/lib/env";
 
 declare module "next-auth" {
@@ -14,15 +19,29 @@ declare module "next-auth" {
   }
 }
 
+const providers: Provider[] = [];
+if (GOOGLE_CLIENT_ID) {
+  providers.push(
+    Google({
+      clientId: GOOGLE_CLIENT_ID,
+      clientSecret: GOOGLE_CLIENT_SECRET,
+    }),
+  );
+}
+// Local patch (homelab): generic OIDC login (e.g. Pocket ID).
+if (OIDC_ISSUER) {
+  providers.push({
+    id: "oidc",
+    name: OIDC_NAME,
+    type: "oidc",
+    issuer: OIDC_ISSUER,
+    clientId: OIDC_CLIENT_ID,
+    clientSecret: OIDC_CLIENT_SECRET,
+  });
+}
+
 export const { auth, handlers } = NextAuth({
-  providers: GOOGLE_CLIENT_ID
-    ? [
-        Google({
-          clientId: GOOGLE_CLIENT_ID,
-          clientSecret: GOOGLE_CLIENT_SECRET,
-        }),
-      ]
-    : [],
+  providers,
   session: { strategy: "jwt" },
   secret: NEXTAUTH_SECRET,
   pages: {

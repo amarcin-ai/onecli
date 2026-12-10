@@ -4,6 +4,7 @@ import {
   CAPS,
   IS_CLOUD,
   GOOGLE_CLIENT_ID,
+  OIDC_ISSUER,
   NEXTAUTH_SECRET,
   SECRET_ENCRYPTION_KEY,
 } from "@/lib/env";
@@ -19,7 +20,7 @@ const getSetupError = (): SetupErrorCode | null => {
   if (IS_CLOUD) return null;
 
   // NEXTAUTH_SECRET is set but Google OAuth creds are missing
-  if (NEXTAUTH_SECRET && !GOOGLE_CLIENT_ID) {
+  if (NEXTAUTH_SECRET && !GOOGLE_CLIENT_ID && !OIDC_ISSUER) {
     return "oauth-misconfigured";
   }
 
