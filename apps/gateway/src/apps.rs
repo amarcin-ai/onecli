@@ -365,6 +365,14 @@ static APP_PROVIDERS: &[AppProvider] = &[
                 intercept: false,
                 credential_host_field: None,
             },
+            // Google's official remote MCP server takes the same OAuth token.
+            HostRule {
+                pattern: HostPattern::Exact("gmailmcp.googleapis.com"),
+                path_prefix: Some("/mcp"),
+                strategy: AuthStrategy::Bearer,
+                intercept: false,
+                credential_host_field: None,
+            },
         ],
         refresh: Some(&GOOGLE_REFRESH),
         metadata_headers: &[],
@@ -388,6 +396,14 @@ static APP_PROVIDERS: &[AppProvider] = &[
             HostRule {
                 pattern: HostPattern::Exact("www.googleapis.com"),
                 path_prefix: Some("/batch/calendar/"),
+                strategy: AuthStrategy::Bearer,
+                intercept: false,
+                credential_host_field: None,
+            },
+            // Google's official remote MCP server takes the same OAuth token.
+            HostRule {
+                pattern: HostPattern::Exact("calendarmcp.googleapis.com"),
+                path_prefix: Some("/mcp"),
                 strategy: AuthStrategy::Bearer,
                 intercept: false,
                 credential_host_field: None,
@@ -426,6 +442,14 @@ static APP_PROVIDERS: &[AppProvider] = &[
                 intercept: false,
                 credential_host_field: None,
             },
+            // Google's official remote MCP server takes the same OAuth token.
+            HostRule {
+                pattern: HostPattern::Exact("drivemcp.googleapis.com"),
+                path_prefix: Some("/mcp"),
+                strategy: AuthStrategy::Bearer,
+                intercept: false,
+                credential_host_field: None,
+            },
         ],
         refresh: Some(&GOOGLE_REFRESH),
         metadata_headers: &[],
@@ -456,13 +480,23 @@ static APP_PROVIDERS: &[AppProvider] = &[
     AppProvider {
         provider: "google-docs",
         display_name: "Google Docs",
-        host_rules: &[HostRule {
-            pattern: HostPattern::Exact("docs.googleapis.com"),
-            path_prefix: None,
-            strategy: AuthStrategy::Bearer,
-            intercept: false,
-            credential_host_field: None,
-        }],
+        host_rules: &[
+            HostRule {
+                pattern: HostPattern::Exact("docs.googleapis.com"),
+                path_prefix: None,
+                strategy: AuthStrategy::Bearer,
+                intercept: false,
+                credential_host_field: None,
+            },
+            // Google's official remote MCP server takes the same OAuth token.
+            HostRule {
+                pattern: HostPattern::Exact("docsmcp.googleapis.com"),
+                path_prefix: Some("/mcp"),
+                strategy: AuthStrategy::Bearer,
+                intercept: false,
+                credential_host_field: None,
+            },
+        ],
         refresh: Some(&GOOGLE_REFRESH),
         metadata_headers: &[],
         credential_headers: &[],
@@ -474,13 +508,23 @@ static APP_PROVIDERS: &[AppProvider] = &[
     AppProvider {
         provider: "google-sheets",
         display_name: "Google Sheets",
-        host_rules: &[HostRule {
-            pattern: HostPattern::Exact("sheets.googleapis.com"),
-            path_prefix: None,
-            strategy: AuthStrategy::Bearer,
-            intercept: false,
-            credential_host_field: None,
-        }],
+        host_rules: &[
+            HostRule {
+                pattern: HostPattern::Exact("sheets.googleapis.com"),
+                path_prefix: None,
+                strategy: AuthStrategy::Bearer,
+                intercept: false,
+                credential_host_field: None,
+            },
+            // Google's official remote MCP server takes the same OAuth token.
+            HostRule {
+                pattern: HostPattern::Exact("sheetsmcp.googleapis.com"),
+                path_prefix: Some("/mcp"),
+                strategy: AuthStrategy::Bearer,
+                intercept: false,
+                credential_host_field: None,
+            },
+        ],
         refresh: Some(&GOOGLE_REFRESH),
         metadata_headers: &[],
         credential_headers: &[],
@@ -492,13 +536,23 @@ static APP_PROVIDERS: &[AppProvider] = &[
     AppProvider {
         provider: "google-slides",
         display_name: "Google Slides",
-        host_rules: &[HostRule {
-            pattern: HostPattern::Exact("slides.googleapis.com"),
-            path_prefix: None,
-            strategy: AuthStrategy::Bearer,
-            intercept: false,
-            credential_host_field: None,
-        }],
+        host_rules: &[
+            HostRule {
+                pattern: HostPattern::Exact("slides.googleapis.com"),
+                path_prefix: None,
+                strategy: AuthStrategy::Bearer,
+                intercept: false,
+                credential_host_field: None,
+            },
+            // Google's official remote MCP server takes the same OAuth token.
+            HostRule {
+                pattern: HostPattern::Exact("slidesmcp.googleapis.com"),
+                path_prefix: Some("/mcp"),
+                strategy: AuthStrategy::Bearer,
+                intercept: false,
+                credential_host_field: None,
+            },
+        ],
         refresh: Some(&GOOGLE_REFRESH),
         metadata_headers: &[],
         credential_headers: &[],
@@ -510,13 +564,23 @@ static APP_PROVIDERS: &[AppProvider] = &[
     AppProvider {
         provider: "google-tasks",
         display_name: "Google Tasks",
-        host_rules: &[HostRule {
-            pattern: HostPattern::Exact("tasks.googleapis.com"),
-            path_prefix: None,
-            strategy: AuthStrategy::Bearer,
-            intercept: false,
-            credential_host_field: None,
-        }],
+        host_rules: &[
+            HostRule {
+                pattern: HostPattern::Exact("tasks.googleapis.com"),
+                path_prefix: None,
+                strategy: AuthStrategy::Bearer,
+                intercept: false,
+                credential_host_field: None,
+            },
+            // Google's official remote MCP server takes the same OAuth token.
+            HostRule {
+                pattern: HostPattern::Exact("tasksmcp.googleapis.com"),
+                path_prefix: Some("/mcp"),
+                strategy: AuthStrategy::Bearer,
+                intercept: false,
+                credential_host_field: None,
+            },
+        ],
         refresh: Some(&GOOGLE_REFRESH),
         metadata_headers: &[],
         credential_headers: &[],
@@ -528,13 +592,23 @@ static APP_PROVIDERS: &[AppProvider] = &[
     AppProvider {
         provider: "google-chat",
         display_name: "Google Chat",
-        host_rules: &[HostRule {
-            pattern: HostPattern::Exact("chat.googleapis.com"),
-            path_prefix: None,
-            strategy: AuthStrategy::Bearer,
-            intercept: false,
-            credential_host_field: None,
-        }],
+        host_rules: &[
+            HostRule {
+                pattern: HostPattern::Exact("chat.googleapis.com"),
+                path_prefix: None,
+                strategy: AuthStrategy::Bearer,
+                intercept: false,
+                credential_host_field: None,
+            },
+            // Google's official remote MCP server takes the same OAuth token.
+            HostRule {
+                pattern: HostPattern::Exact("chatmcp.googleapis.com"),
+                path_prefix: Some("/mcp"),
+                strategy: AuthStrategy::Bearer,
+                intercept: false,
+                credential_host_field: None,
+            },
+        ],
         refresh: Some(&GOOGLE_REFRESH),
         metadata_headers: &[],
         credential_headers: &[],
@@ -2987,6 +3061,34 @@ mod tests {
 
         let result = provider_for_host_and_path("www.googleapis.com", "/batch/youtube/v3");
         assert_eq!(result, Some(("youtube", "YouTube")));
+    }
+
+    #[test]
+    fn google_tokens_serve_their_remote_mcp_servers_only() {
+        for (host, provider) in [
+            ("gmailmcp.googleapis.com", "gmail"),
+            ("calendarmcp.googleapis.com", "google-calendar"),
+            ("drivemcp.googleapis.com", "google-drive"),
+            ("docsmcp.googleapis.com", "google-docs"),
+            ("sheetsmcp.googleapis.com", "google-sheets"),
+            ("slidesmcp.googleapis.com", "google-slides"),
+            ("tasksmcp.googleapis.com", "google-tasks"),
+            ("chatmcp.googleapis.com", "google-chat"),
+            // The People API serves MCP on its own host.
+            ("people.googleapis.com", "google-contacts"),
+        ] {
+            for path in ["/mcp/v1", "/mcp/v1self"] {
+                assert_eq!(
+                    provider_for_host_and_path(host, path).map(|(id, _)| id),
+                    Some(provider),
+                    "{host}{path}"
+                );
+            }
+        }
+        assert_eq!(
+            provider_for_host_and_path("gmailmcp.googleapis.com", "/other"),
+            None
+        );
     }
 
     #[test]

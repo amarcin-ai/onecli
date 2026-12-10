@@ -20,6 +20,7 @@ export const gmail: AppDefinition = {
       "https://www.googleapis.com/auth/gmail.readonly",
       "https://www.googleapis.com/auth/gmail.modify",
       "https://www.googleapis.com/auth/gmail.send",
+      "https://www.googleapis.com/auth/gmail.settings.basic",
     ],
     permissions: [
       {
@@ -38,6 +39,12 @@ export const gmail: AppDefinition = {
         scope: "https://www.googleapis.com/auth/gmail.send",
         name: "Send emails",
         description: "Send email on your behalf",
+        access: "write",
+      },
+      {
+        scope: "https://www.googleapis.com/auth/gmail.settings.basic",
+        name: "Manage filters",
+        description: "Create and manage email filters and basic settings",
         access: "write",
       },
       {

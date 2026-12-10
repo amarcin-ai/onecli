@@ -22,6 +22,8 @@ export const googleChat: AppDefinition = {
       "https://www.googleapis.com/auth/chat.messages.readonly",
       "https://www.googleapis.com/auth/chat.memberships",
       "https://www.googleapis.com/auth/chat.memberships.readonly",
+      "https://www.googleapis.com/auth/chat.users.readstate",
+      "https://www.googleapis.com/auth/chat.users.spacesettings",
     ],
     permissions: [
       {
@@ -59,6 +61,18 @@ export const googleChat: AppDefinition = {
         name: "Read memberships",
         description: "View members of Chat spaces",
         access: "read",
+      },
+      {
+        scope: "https://www.googleapis.com/auth/chat.users.readstate",
+        name: "Read state",
+        description: "View and mark messages as read or unread",
+        access: "write",
+      },
+      {
+        scope: "https://www.googleapis.com/auth/chat.users.spacesettings",
+        name: "Notification settings",
+        description: "View and change your space notification settings",
+        access: "write",
       },
       {
         scope: "https://www.googleapis.com/auth/userinfo.email",
