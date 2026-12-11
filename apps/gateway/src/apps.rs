@@ -189,6 +189,15 @@ static ATLASSIAN_REFRESH: RefreshConfig = RefreshConfig {
 };
 
 /// Refresh config for Linear OAuth API (local patch).
+/// Refresh config for GitHub OAuth apps with expiring user tokens.
+static GITHUB_REFRESH: RefreshConfig = RefreshConfig {
+    token_url: "https://github.com/login/oauth/access_token",
+    client_id_env: "GITHUB_CLIENT_ID",
+    client_secret_env: "GITHUB_CLIENT_SECRET",
+    body_format: TokenBodyFormat::Form,
+    client_auth: ClientCredentialMethod::Body,
+};
+
 static LINEAR_REFRESH: RefreshConfig = RefreshConfig {
     token_url: "https://api.linear.app/oauth/token",
     client_id_env: "LINEAR_CLIENT_ID",
@@ -297,7 +306,7 @@ static APP_PROVIDERS: &[AppProvider] = &[
                 credential_host_field: None,
             },
         ],
-        refresh: None,
+        refresh: Some(&GITHUB_REFRESH),
         metadata_headers: &[],
         credential_headers: &[],
         credential_params: &[],
@@ -1767,7 +1776,9 @@ pub(crate) async fn refresh_access_token(
             .map_err(|_| anyhow::anyhow!("{} env var not set", config.client_secret_env))?,
     };
 
-    let mut req = reqwest::Client::new().post(config.token_url);
+    let mut req = reqwest::Client::new()
+        .post(config.token_url)
+        .header("accept", "application/json");
 
     if matches!(config.client_auth, ClientCredentialMethod::BasicAuth) {
         let b64 = base64::engine::general_purpose::STANDARD;
@@ -2695,6 +2706,15 @@ mod tests {
                 value: "Bearer test_token_abc".to_string(),
             }
         );
+    }
+
+    #[test]
+    fn github_oauth_refreshes_via_github_token_endpoint() {
+        let config = refresh_config("github").expect("github should have refresh config");
+        assert_eq!(config.token_url, "https://github.com/login/oauth/access_token");
+        assert!(matches!(config.body_format, TokenBodyFormat::Form));
+        assert!(matches!(config.client_auth, ClientCredentialMethod::Body));
+        assert!(refresh_config("github-app").is_none());
     }
 
     #[test]

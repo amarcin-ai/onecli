@@ -96,6 +96,8 @@ export const github: AppDefinition = {
 
       const tokenData = (await tokenRes.json()) as {
         access_token?: string;
+        refresh_token?: string;
+        expires_in?: number;
         scope?: string;
         token_type?: string;
         error?: string;
@@ -108,9 +110,17 @@ export const github: AppDefinition = {
         );
       }
 
+      // OAuth apps with expiring user tokens return an 8h access token plus a
+      // refresh token; keep both so the gateway can refresh (onecli#589).
       const credentials: Record<string, unknown> = {
         access_token: tokenData.access_token,
         token_type: tokenData.token_type,
+        ...(tokenData.refresh_token && {
+          refresh_token: tokenData.refresh_token,
+        }),
+        ...(tokenData.expires_in && {
+          expires_at: Math.floor(Date.now() / 1000) + tokenData.expires_in,
+        }),
       };
       const scopes = tokenData.scope?.split(",").filter(Boolean) ?? [];
 
