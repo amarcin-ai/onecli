@@ -890,6 +890,15 @@ static APP_PROVIDERS: &[AppProvider] = &[
                 intercept: false,
                 credential_host_field: None,
             },
+            // Files Linear serves (images and attachments) need the same token:
+            // https://linear.app/developers/file-storage-authentication
+            HostRule {
+                pattern: HostPattern::Exact("uploads.linear.app"),
+                path_prefix: None,
+                strategy: AuthStrategy::Bearer,
+                intercept: false,
+                credential_host_field: None,
+            },
             // Linear's remote MCP server takes the same OAuth token (app actor).
             HostRule {
                 pattern: HostPattern::Exact("mcp.linear.app"),
@@ -3122,6 +3131,10 @@ mod tests {
             Some(("linear", "Linear"))
         );
         assert_eq!(provider_for_host_and_path("mcp.linear.app", "/sse"), None);
+        assert_eq!(
+            provider_for_host_and_path("uploads.linear.app", "/org/file/asset"),
+            Some(("linear", "Linear"))
+        );
     }
 
     #[test]
