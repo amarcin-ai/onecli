@@ -1,4 +1,5 @@
 import type { OAuthStatePayload } from "../lib/oauth-state";
+import type { safeFetch } from "../lib/safe-fetch";
 
 /**
  * Vendor OAuth client groups: apps from one vendor that authenticate through
@@ -37,6 +38,10 @@ export interface OAuthExchangeCodeParams {
    *  so a multi-leg flow can bind a later leg to the browser that ran the
    *  earlier one. */
   stateCookie?: string;
+  /** The guarded outbound fetch (`lib/safe-fetch`), passed in by the
+   *  callback routes: the registry is client-reachable, and safe-fetch
+   *  imports `node:dns`, which no client bundle can load. */
+  safeFetch?: typeof safeFetch;
 }
 
 /** One access level a provider offers on its consent screen. */

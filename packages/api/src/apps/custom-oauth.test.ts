@@ -6,7 +6,6 @@ import { createHash } from "node:crypto";
 import type { safeFetch } from "../lib/safe-fetch";
 
 const network = vi.hoisted(() => ({ fetch: vi.fn<typeof safeFetch>() }));
-vi.mock("../lib/safe-fetch", () => ({ safeFetch: network.fetch }));
 import { apiHosts, customOauth, endpointUrl } from "./custom-oauth";
 import { getApp } from "./registry";
 
@@ -45,6 +44,7 @@ const exchange = (
     appCredentials,
     callbackParams,
     redirectUri: REDIRECT,
+    safeFetch: network.fetch,
   });
 
 const respond = (payload: unknown, status = 200) =>

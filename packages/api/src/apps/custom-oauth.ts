@@ -140,7 +140,12 @@ export const customOauth: AppDefinition = {
       url.searchParams.set("code_challenge_method", "S256");
       return url.toString();
     },
-    exchangeCode: async ({ appCredentials, callbackParams, redirectUri }) => {
+    exchangeCode: async ({
+      appCredentials,
+      callbackParams,
+      redirectUri,
+      safeFetch,
+    }) => {
       if (callbackParams.error) {
         throw new Error("Authorization was denied or failed");
       }
@@ -153,9 +158,8 @@ export const customOauth: AppDefinition = {
 
       // The guarded fetcher: a token URL whose host resolves to a private
       // address is refused, the connection goes to the address that was
-      // checked, and a redirect is not followed. Loaded here, not at the top:
-      // the apps registry is reachable from client code, and it uses node:dns.
-      const { safeFetch } = await import("../lib/safe-fetch");
+      // checked, and a redirect is not followed.
+      if (!safeFetch) throw new Error("Token exchange needs the guarded fetch");
       const tokenRes = await safeFetch(tokenUrl.toString(), undefined, {
         method: "POST",
         headers: {

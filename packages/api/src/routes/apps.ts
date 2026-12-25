@@ -88,6 +88,7 @@ import {
   removeBlocklistRule,
 } from "../services/app-blocklist-service";
 import { logger } from "../lib/logger";
+import { safeFetch } from "../lib/safe-fetch";
 import { setPartialGrantParams } from "../apps/missing-permissions";
 import { registerGitHubAppShareRoutes } from "./github-app-share";
 
@@ -653,6 +654,7 @@ export const appRoutes = () => {
         ...(accessLevel ? { accessLevel } : {}),
         state,
         stateCookie: getCookie(c, OAUTH_STATE_COOKIE),
+        safeFetch,
       };
 
       // One more provider round trip before anything is stored: the next leg
