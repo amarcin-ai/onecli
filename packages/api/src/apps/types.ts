@@ -251,6 +251,9 @@ export interface OAuthConfigField {
   placeholder?: string;
   /** If true, stored encrypted in AppConfig.credentials. Otherwise in AppConfig.settings. */
   secret?: boolean;
+  /** If true, a config without this field is still complete (e.g. a custom
+   *  OAuth app's scopes, for a provider that takes none). */
+  optional?: boolean;
   /** Fixed choices rendered as a segmented control instead of a text input.
    *  The stored value is always one of these `value`s, so whatever consumes
    *  the setting can switch on them without a free-text fallback. */
