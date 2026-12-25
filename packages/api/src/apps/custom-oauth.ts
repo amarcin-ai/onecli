@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { isBareHostname } from "../lib/connection-display";
-import { safeFetch } from "../lib/safe-fetch";
 import { pkceChallenge, pkceVerifier } from "./oauth/pkce";
 import type { AppDefinition } from "./types";
 
@@ -154,7 +153,9 @@ export const customOauth: AppDefinition = {
 
       // The guarded fetcher: a token URL whose host resolves to a private
       // address is refused, the connection goes to the address that was
-      // checked, and a redirect is not followed.
+      // checked, and a redirect is not followed. Loaded here, not at the top:
+      // the apps registry is reachable from client code, and it uses node:dns.
+      const { safeFetch } = await import("../lib/safe-fetch");
       const tokenRes = await safeFetch(tokenUrl.toString(), undefined, {
         method: "POST",
         headers: {
